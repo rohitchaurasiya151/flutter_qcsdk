@@ -16,6 +16,17 @@
 
 @implementation FlutterQcsdkPlugin
 
+static NSHashTable<FlutterQcsdkPlugin *> *_activeInstances = nil;
+static NSMutableDictionary<NSString *, CBPeripheral *> *_sharedScannedPeripherals = nil;
+static FlutterQcsdkPlugin *_delegateInstance = nil;
+
++ (void)initialize {
+  if (self == [FlutterQcsdkPlugin class]) {
+    _activeInstances = [NSHashTable weakObjectsHashTable];
+    _sharedScannedPeripherals = [NSMutableDictionary dictionary];
+  }
+}
+
 + (void)registerWithRegistrar:(NSObject<FlutterPluginRegistrar> *)registrar {
   FlutterMethodChannel *channel =
       [FlutterMethodChannel methodChannelWithName:@"flutter_qcsdk/methods"
@@ -26,33 +37,44 @@
                                 binaryMessenger:[registrar messenger]];
 
   FlutterQcsdkPlugin *instance = [[FlutterQcsdkPlugin alloc] init];
+  @synchronized(_activeInstances) {
+    [_activeInstances addObject:instance];
+    if (_delegateInstance == nil) {
+      _delegateInstance = instance;
+      [QCSDKManager shareInstance].debug = YES;
+      [QCSDKManager shareInstance].delegate = _delegateInstance;
+      [QCCentralManager shared].delegate = _delegateInstance;
+    }
+  }
+
   [registrar addMethodCallDelegate:instance channel:channel];
   [eventChannel setStreamHandler:instance];
-
-  [QCSDKManager shareInstance].debug = YES;
-  [QCSDKManager shareInstance].delegate = instance;
-  [QCCentralManager shared].delegate = instance;
 }
 
 - (instancetype)init {
   self = [super init];
   if (self) {
-    _scannedPeripherals = [NSMutableDictionary dictionary];
+    _scannedPeripherals = _sharedScannedPeripherals;
   }
   return self;
 }
 
 - (void)sendEvent:(NSDictionary *)event {
-  if (!self.eventSink)
-    return;
-  if ([NSThread isMainThread]) {
-    self.eventSink(event);
-  } else {
-    dispatch_async(dispatch_get_main_queue(), ^{
-      if (self.eventSink) {
-        self.eventSink(event);
+  void (^dispatchBlock)(void) = ^{
+    NSArray<FlutterQcsdkPlugin *> *instances;
+    @synchronized(_activeInstances) {
+      instances = [_activeInstances allObjects];
+    }
+    for (FlutterQcsdkPlugin *inst in instances) {
+      if (inst.eventSink) {
+        inst.eventSink(event);
       }
-    });
+    }
+  };
+  if ([NSThread isMainThread]) {
+    dispatchBlock();
+  } else {
+    dispatch_async(dispatch_get_main_queue(), dispatchBlock);
   }
 }
 
