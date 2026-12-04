@@ -6,6 +6,8 @@
 //
 
 #import "QCCentralManager.h"
+#include <TargetConditionals.h>
+#if !TARGET_OS_SIMULATOR
 #import <QCSDK/QCSDKManager.h>
 
 static NSString *const QCLastConnectedIdentifier = @"QCLastConnectedIdentifier";
@@ -589,3 +591,4 @@ static NSInteger const QCBleDefaultConnectTimeout = 6;
     [self stopScan];
 }
 @end
+#endif

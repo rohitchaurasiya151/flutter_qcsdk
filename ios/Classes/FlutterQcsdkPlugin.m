@@ -1,4 +1,6 @@
 #import "FlutterQcsdkPlugin.h"
+#include <TargetConditionals.h>
+#if !TARGET_OS_SIMULATOR
 #import "GlassesMediaDownloader.h"
 #import "QCCentralManager.h"
 #import <NetworkExtension/NetworkExtension.h>
@@ -759,3 +761,50 @@ static FlutterQcsdkPlugin *_delegateInstance = nil;
 }
 
 @end
+#else
+
+@interface FlutterQcsdkPlugin () <FlutterStreamHandler>
+@property(nonatomic, strong) FlutterEventSink eventSink;
+@end
+
+@implementation FlutterQcsdkPlugin
+
++ (void)registerWithRegistrar:(NSObject<FlutterPluginRegistrar> *)registrar {
+  FlutterMethodChannel *channel =
+      [FlutterMethodChannel methodChannelWithName:@"flutter_qcsdk/methods"
+                                  binaryMessenger:[registrar messenger]];
+  FlutterEventChannel *eventChannel =
+      [FlutterEventChannel eventChannelWithName:@"flutter_qcsdk/events"
+                                binaryMessenger:[registrar messenger]];
+  FlutterQcsdkPlugin *instance = [[FlutterQcsdkPlugin alloc] init];
+  [registrar addMethodCallDelegate:instance channel:channel];
+  [eventChannel setStreamHandler:instance];
+}
+
+- (void)handleMethodCall:(FlutterMethodCall *)call
+                  result:(FlutterResult)result {
+  if ([@"isDeviceConnected" isEqualToString:call.method] ||
+      [@"isBluetoothEnabled" isEqualToString:call.method] ||
+      [@"isWifiEnabled" isEqualToString:call.method]) {
+    result(@(NO));
+  } else if ([@"getDeviceState" isEqualToString:call.method] ||
+             [@"getBluetoothState" isEqualToString:call.method]) {
+    result(@(0));
+  } else {
+    result(nil);
+  }
+}
+
+- (FlutterError *_Nullable)onListenWithArguments:(id _Nullable)arguments
+                                       eventSink:(FlutterEventSink)events {
+  self.eventSink = events;
+  return nil;
+}
+
+- (FlutterError *_Nullable)onCancelWithArguments:(id _Nullable)arguments {
+  self.eventSink = nil;
+  return nil;
+}
+
+@end
+#endif

@@ -1,4 +1,6 @@
 #import "GlassesMediaDownloader.h"
+#include <TargetConditionals.h>
+#if !TARGET_OS_SIMULATOR
 
 #import <NetworkExtension/NetworkExtension.h>
 #import <QCSDK/QCSDKCmdCreator.h>
@@ -2144,3 +2146,4 @@ typedef NS_ENUM(NSInteger, GlassesMediaDownloaderErrorCode) {
 }
 
 @end
+#endif
